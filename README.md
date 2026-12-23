@@ -18,6 +18,40 @@ https://github.com/ACDevkit/Kerosene
 
 
 
+
+---
+พัฒนาmodเสก (ไม่ใช่แต่งObject) 
+---
+
+หากต้องการโปรแกรมหรือม็อดเมนูสำหรับ เสกของ เสกรถ เสกอาวุธ เสกเงิน หรือวาร์ป (ที่ทำหน้าที่เหมือน Menyoo หรือ Native Trainer ใน GTA V) จะไม่ได้ใช้โปรแกรมแตกไฟล์ RPF9 แต่จะใช้ Trainer / Mod Menu ที่รันผ่านตัวโหลดสคริปต์แทนครับ
+สำหรับตัวรัน VODKA และ LarpCity (บนตัวเกม build 1.0.2.1) ตัวที่นิยมและใช้งานง่ายที่สุดมี 2 ตัวหลัก ดังนี้:
+
+1. Kerosene (ทำงานร่วมกับ ViceHook) — แนะนำที่สุด
+
+เป็น Mod Menu ยอดนิยมที่รันบนระบบ ViceHook (เทียบเท่า Script Hook V ของ GTA V) รองรับทั้ง VODKA และ LarpCity [1] (https://github.com/0x000NULL/vicehook), [2] (https://github.com/ACDevkit/Kerosene)
+• ความสามารถในการเสก. เสกรถ, เสกอาวุธ, เสกตัวละคร (Peds), เสกไอเทม, เปลี่ยนชุดเสื้อผ้าได้ทุกที่ (Wardrobe Anywhere) และวาร์ปไปยังจุดต่าง ๆ [1] (https://github.com/ACDevkit/Kerosene)
+• วิธีติดตั้ง.
+	1. ดาวน์โหลด ViceHook หรือ Kerosene (เวอร์ชันสำหรับ larp/vodka) มาแตกไฟล์
+	2. ดับเบิลคลิกไฟล์ install.bat ตัวโปรแกรมจะค้นหาโฟลเดอร์ mods ของ VODKA หรือ Larp ในเครื่องให้อัตโนมัติ
+	3. เข้าเกมแล้วกดปุ่ม F4 บนคีย์บอร์ด (หรือกด RB + D-pad ซ้าย บนจอย) เพื่อเปิดเมนูเสกของ [1] (https://github.com/0x000NULL/vicehook), [2] (https://github.com/ACDevkit/Kerosene)
+
+2. gta6master (เวอร์ชันสำหรับ VODKA)
+
+เป็น Trainer แบบหน้าต่างแยกที่ไม่ต้องลงไฟล์ทับในโฟลเดอร์เกม เหมาะสำหรับคนที่ไม่อยากให้ไฟล์ม็อดไปกวนระบบของ VODKA [1] (https://github.com/dliedke/gta6master-vodka)
+• ความสามารถในการเสก. เสกรถได้ 329 รุ่นพร้อมเลือกสี, เสกอาวุธครบชุด, เสกเงินเข้าธนาคาร (BuckMe), อมตะ และปรับสภาพอากาศ [1] (https://github.com/dliedke/gta6master-vodka)
+• วิธีติดตั้ง.
+	1. ดาวน์โหลดไฟล์ gta6master-vodka-x64.zip จาก GitHub ของ dliedke/gta6master-vodka แล้วแตกไฟล์ไว้ในโฟลเดอร์แยกต่างหาก
+	2. เปิดเกมผ่าน VODKA เข้าโหมดเนื้อเรื่องให้เรียบร้อย
+	3. ดับเบิลคลิกเปิดไฟล์ gta6master.exe ตัวโปรแกรมจะฉีดโค้ด (Inject) เข้าไปใน vodka.exe อัตโนมัติ
+	4. กดปุ่ม Insert หรือ Home ในเกมเพื่อเปิดเมนู (ปุ่มไม่ตีกับ F5–F10 ของ VODKA) [1] (https://github.com/dliedke/gta6master-vodka/releases), [2] (https://github.com/dliedke/gta6master-vodka)
+
+สรุปการเลือกใช้ให้เหมาะกับงาน
+
+• หากต้องการ เสกของ / ลงม็อดเสริม (.asi / .lua) ในอนาคต ให้ลง ViceHook + Kerosene
+• หากต้องการแค่ เสกรถ เสกปืน เสกเงิน แบบกดเปิด-ปิดง่าย ๆ โดยไม่ยุ่งกับโฟลเดอร์เกม ให้ใช้ gta6master
+(ข้อควรระวัง: หากดาวน์โหลดไฟล์ Trainer หรือ Injector มาแล้วไฟล์หายไป ให้ปิดหรือเพิ่มข้อยกเว้นใน Windows Defender ก่อน เพราะโปรแกรมฉีดโค้ดเข้าเกมมักถูกมองว่าเป็นไวรัส)
+
+
 ```
 
 
