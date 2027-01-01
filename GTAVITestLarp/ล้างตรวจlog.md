@@ -335,3 +335,158 @@ bcdedit /enum "{current}"
 
 
 ```
+
+
+---
+USB แฟสร์ไดรฟ์ แบ่งพาราชั้นใช้
+---
+
+
+```.md
+
+ได้ครับ แบ่งแฟลชไดรฟ์ 32GB เป็น 4 พาร์ติชันตามขนาดที่กำหนดได้เลย โดยใช้ PowerShell + DiskPart และตั้งชื่อแต่ละไดรฟ์แยกกัน
+
+ผมเข้าใจคำว่า `Ro` ที่คุณหมายถึงว่าน่าจะเป็นไฟล์ ISO ที่มีไฟล์บูตติดมาด้วย เช่น `boot.wim`, `install.wim` หรือ `install.esd`
+
+มีจุดสำคัญคือ การแบ่งพาร์ติชันและคัดลอกไฟล์ ISO ลงไป ไม่ได้ทำให้แต่ละพาร์ติชันบูตติดตั้ง Windows ได้เองโดยอัตโนมัติ ต้องมีไฟล์บูตและการตั้งค่า Bootloader ที่รองรับด้วย
+
+### ผังแบ่งพาร์ติชัน
+
+USB 32GB — GPT
+
+4 Partitions
+
+WIN10 — 10 GB
+
+WIN11 — 10 GB
+
+EFI — 256 MB FAT32
+
+DATA — พื้นที่ที่เหลือ
+
+สัดส่วนภาพเป็นเพียงภาพประกอบ ขนาดจริงขึ้นกับความจุที่ USB รายงาน
+
+| ลำดับ | Label | ขนาด     | ระบบไฟล์ |
+| ----- | ----- | -------- | -------- |
+| 1     | WIN10 | 10 GB    | NTFS     |
+| 2     | WIN11 | 10 GB    | NTFS     |
+| 3     | EFI   | 256 MB   | FAT32    |
+| 4     | DATA  | ที่เหลือ | exFAT    |
+
+### PowerShell สร้าง 4 พาร์ติชันอัตโนมัติ
+
+สคริปต์นี้จะล้าง USB F: แล้วสร้างพาร์ติชันใหม่ทั้งหมดตามขนาดที่คุณระบุ
+
+ลบข้อมูลใน USB ทั้งหมด
+
+```powershell
+
+# ==========================================
+# USB 32GB - GPT 4 PARTITIONS
+# Target: F:
+# Run as Administrator
+# ==========================================
+
+$ErrorActionPreference = "Stop"
+
+$Drive = "F"
+
+# Find USB disk from drive F:
+$Partition = Get-Partition -DriveLetter $Drive
+$Disk = Get-Disk -Number $Partition.DiskNumber
+
+Write-Host "`n===== USB DETECTED =====" -ForegroundColor Cyan
+$Disk | Format-Table Number,FriendlyName,BusType,
+    PartitionStyle,Size,IsBoot,IsSystem
+
+# Safety checks
+if ($Disk.IsBoot -or $Disk.IsSystem) {
+    throw "STOP: This is a Windows system disk!"
+}
+
+if ($Disk.BusType -ne "USB") {
+    throw "STOP: Detected disk is not USB!"
+}
+
+$DiskNumber = $Disk.Number
+
+Write-Host "Target Disk: $DiskNumber"
+Write-Host "This operation will ERASE ALL DATA!" -ForegroundColor Red
+
+$Confirm = Read-Host "Type ERASE F DISK $DiskNumber to continue"
+
+if ($Confirm -ne "ERASE F DISK $DiskNumber") {
+    Write-Host "Cancelled."
+    exit
+}
+
+# Remove existing partitions
+Set-Disk -Number $DiskNumber -IsOffline $false
+Set-Disk -Number $DiskNumber -IsReadOnly $false
+
+Clear-Disk -Number $DiskNumber -RemoveData -RemoveOEM -Confirm:$false
+
+# Initialize GPT
+Initialize-Disk -Number $DiskNumber -PartitionStyle GPT
+
+# 1. WINDOWS 10 - 10 GB NTFS
+$P1 = New-Partition -DiskNumber $DiskNumber `
+    -Size 10GB -AssignDriveLetter
+
+Format-Volume -Partition $P1 `
+    -FileSystem NTFS -NewFileSystemLabel "WIN10" -Confirm:$false
+
+# 2. WINDOWS 11 - 10 GB NTFS
+$P2 = New-Partition -DiskNumber $DiskNumber `
+    -Size 10GB -AssignDriveLetter
+
+Format-Volume -Partition $P2 `
+    -FileSystem NTFS -NewFileSystemLabel "WIN11" -Confirm:$false
+
+# 3. EFI - 256 MB FAT32
+$P3 = New-Partition -DiskNumber $DiskNumber `
+    -Size 256MB -AssignDriveLetter `
+    -GptType "{c12a7328-f81f-11d2-ba4b-00a0c93ec93b}"
+
+Format-Volume -Partition $P3 `
+    -FileSystem FAT32 -NewFileSystemLabel "EFI" -Confirm:$false
+
+# 4. DATA - Remaining space exFAT
+$P4 = New-Partition -DiskNumber $DiskNumber `
+    -UseMaximumSize -AssignDriveLetter
+
+Format-Volume -Partition $P4 `
+    -FileSystem exFAT -NewFileSystemLabel "DATA" -Confirm:$false
+
+# Display results
+Write-Host "`n===== PARTITION CREATED =====" -ForegroundColor Green
+
+Get-Partition -DiskNumber $DiskNumber |
+    Get-Volume |
+    Format-Table DriveLetter,FileSystemLabel,
+        FileSystem,@{N="SizeGB";E={[math]::Round($_.Size/1GB,2)}}
+
+Write-Host "`nUSB GPT PARTITIONING COMPLETE!" -ForegroundColor Green
+```
+
+### หลังแบ่งเสร็จจะได้อะไรบ้าง
+
+* WIN10: สำหรับไฟล์ติดตั้ง Windows 10
+
+* WIN11: สำหรับไฟล์ติดตั้ง Windows 11
+
+* EFI: สำหรับ Bootloader ส่วนตัว
+
+* DATA: สำหรับไดรเวอร์ โปรแกรม Portable และไฟล์อื่น ๆ
+
+เรื่องการบูตที่ต้องระวัง: สคริปต์ข้างต้นสร้างพาร์ติชันและฟอร์แมตเท่านั้น ยังไม่ได้ติดตั้ง Windows Boot Manager หรือสร้างเมนูเลือก Windows 10/11 ให้ EFI ต้องมี Bootloader ที่รองรับการอ่าน NTFS และเรียก Windows Setup จากพาร์ติชันทั้งสองด้วย ไม่ใช่แค่เอา ISO ไปวางแล้วบูตได้ทันที
+
+### ขั้นต่อไป
+
+ผมอยากตรวจสอบไฟล์ ISO ของคุณก่อนทำระบบบูตให้สมบูรณ์
+
+ขอถามอย่างเดียว: คุณมีไฟล์ ISO Windows 10 และ Windows 11 อยู่แล้วใช่ไหม และต้องการให้เปิด USB แล้วมีเมนูเลือก Windows 10 / Windows 11 / EFI Boot ส่วนตัว โดยไม่ต้องเข้า BIOS เลือกพาร์ติชันเองใช่ไหม?
+
+ถ้าใช่ ผมจะจัดขั้นตอนทำเมนู Multi-Boot ให้ตรงกับ 4 พาร์ติชันนี้ครับ
+
+```
