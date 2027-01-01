@@ -195,3 +195,143 @@ C:\ProgramData\Adobe ตรวจสอบหลังถอน
 จะทำเป็นชุดกดครั้งเดียว ประกอบด้วยแก้เงา → เพิ่มความคม → ขาวดำ → จัด A4 → บันทึก TIFF/PDF โดยเก็บต้นฉบับไว้ด้วยครับ
 
 ```
+
+
+---
+Vram or Ram 
+---
+
+```.md
+ประมวลผล 7s
+
+เข้าใจแล้ว ประเด็นของคุณมีอยู่ 2 เรื่องที่ต้องแยกแก้ครับ และผมไม่แนะนำให้ลง Windows ใหม่ทันที เพราะอาจไม่ได้แก้ต้นเหตุ
+
+* RAM 32 GB เหลือใช้ได้ประมาณ 28 GB และ RTX 4050 มี VRAM 6 GB แต่แสดงพื้นที่ใช้ได้ประมาณ 5.8 GB
+
+* Disk Management มีพาร์ทิชันสงวนสิทธิ์หลายอัน บางอันกดจัดการแล้วขึ้น Error จึงกลายเป็นสร้างพาร์ทิชันใหม่ทับปัญหาเดิมแทนที่จะจัดการของเก่า
+
+### 1\. เรื่อง RAM / VRAM
+
+จากฮาร์ดแวร์ที่เคยแจ้งไว้ เครื่องมี RTX 4050 Laptop และ AMD Radeon 780M
+
+* RTX 4050 มี VRAM จริง 6 GB ไม่ควรไปแบ่งหรือจอง VRAM เพิ่มด้วยคำสั่ง Windows
+
+* Radeon 780M ใช้ RAM เครื่องร่วมกับ GPU ได้
+
+* NPU ไม่ใช่สาเหตุที่ควรสันนิษฐานว่าทำให้ RAM หายไป 4 GB
+
+* RAM 32 GB แต่ Windows ใช้ได้ 28 GB อาจเกิดจาก Hardware Reserved, BIOS หรือการตั้งค่า Memory Remap
+
+อย่าเพิ่งใช้คำสั่งปรับ Registry เพื่อบังคับคืน RAM เพราะต้องรู้ก่อนว่า Windows จองไปให้ฮาร์ดแวร์จริงหรือไม่
+
+### 2\. เรื่องพาร์ทิชัน System Reserved / Recovery
+
+สิ่งที่คุณเห็นใน Disk Management น่าจะเป็นพาร์ทิชันประเภท EFI, MSR หรือ Windows Recovery ซึ่งเป็นพื้นที่ระบบที่ Windows ซ่อนไว้ ไม่ใช่ขยะทั้งหมด
+
+ตามมาตรฐาน Windows 11 แบบ GPT จะมีโครงสร้างหลักดังนี้:
+
+| ประเภท       | ขนาดโดยทั่วไป                  | หน้าที่                      |
+| ------------ | ------------------------------ | ---------------------------- |
+| EFI System   | 100–300 MB หรือมากกว่า         | ไฟล์บูต Windows              |
+| MSR          | 16 MB                          | พื้นที่สงวนสำหรับจัดการดิสก์ |
+| Windows (C:) | ตามที่แบ่งไว้                  | ระบบและโปรแกรม               |
+| Recovery     | ประมาณ 500 MB–1 GB หรือมากกว่า | ซ่อมแซม Windows              |
+
+การติดตั้ง Windows ซ้ำอาจทำให้มี Recovery Partition เพิ่มได้ หากพื้นที่เก่าไม่สามารถนำกลับมาใช้ได้ แต่ไม่ควรลบโดยดูจากชื่ออย่างเดียว Microsoft Learn +1
+
+สิ่งที่คุณต้องการจริง ๆ น่าจะเป็นระบบ Windows ที่สามารถบูตจาก USB เพื่อซ่อมแซมหรือกู้คืนเครื่องได้ โดยไม่ต้องสร้างพาร์ทิชันสำรองซ้ำ ๆ
+
+ทำได้ครับ และไม่จำเป็นต้องสร้าง Recovery Partition ใหม่ทุกครั้ง
+
+### 3\. คำสั่งตรวจสอบทั้ง RAM และพาร์ทิชัน (ไม่แก้ไขอะไร)
+
+เปิด PowerShell แบบ Administrator แล้วรันชุดนี้ได้เลย
+
+```powershell
+
+Write-Host "`n========== RAM ==========" -ForegroundColor Cyan
+
+$cs = Get-CimInstance Win32_ComputerSystem
+$os = Get-CimInstance Win32_OperatingSystem
+
+[PSCustomObject]@{
+    InstalledRAM_GB = [math]::Round($cs.TotalPhysicalMemory / 1GB, 2)
+    WindowsUsable_GB = [math]::Round($os.TotalVisibleMemorySize / 1MB, 2)
+}
+
+Write-Host "`n========== GPU ==========" -ForegroundColor Cyan
+
+Get-CimInstance Win32_VideoController |
+Select-Object Name, AdapterRAM, DriverVersion, VideoModeDescription |
+Format-List
+
+Write-Host "`n========== DISKS ==========" -ForegroundColor Cyan
+
+Get-Disk |
+Format-Table Number, FriendlyName, PartitionStyle, Size, IsBoot, IsSystem
+
+Write-Host "`n========== PARTITIONS ==========" -ForegroundColor Cyan
+
+Get-Partition |
+Select-Object DiskNumber, PartitionNumber, DriveLetter,
+@{N="SizeGB";E={[math]::Round($_.Size / 1GB,3)}},
+Type, GptType, IsHidden, IsSystem, IsBoot |
+Format-Table -AutoSize
+
+Write-Host "`n========== WINDOWS RECOVERY ==========" -ForegroundColor Cyan
+
+reagentc /info
+
+Write-Host "`n========== BOOT CONFIG ==========" -ForegroundColor Cyan
+
+bcdedit /enum "{current}"
+```
+
+ชุดนี้เป็นการอ่านข้อมูลเท่านั้น ไม่ลบ ไม่ฟอร์แมต ไม่แบ่งพาร์ทิชัน และไม่เปลี่ยนค่าระบบ
+
+### 4\. ตรวจสอบอีกจุดที่สำคัญ
+
+กด `Win + R` พิมพ์ `msconfig`
+
+ไปที่:
+
+* การเริ่มระบบ (Boot)
+
+* ตัวเลือกขั้นสูง (Advanced options)
+
+* ดูช่อง หน่วยความจำสูงสุด (Maximum memory)
+
+ให้เอาเครื่องหมายถูกออก หากมีการติ๊กไว้โดยไม่ตั้งใจ แล้วรีสตาร์ตเครื่อง
+
+ส่วน BIOS ให้ตรวจสอบการตั้งค่า UMA Frame Buffer ของ Radeon 780M ด้วย แต่ยังไม่ต้องเปลี่ยนค่า
+
+### 5\. ผมอยากจัดระบบ USB กู้คืนให้คุณแบบไม่ต้องสร้างพาร์ทิชันซ้ำ
+
+แนวทางที่เหมาะคือ USB 32 GB ของคุณเก็บเครื่องมือเหล่านี้:
+
+* Windows 10 ISO
+
+* Windows 11 ISO
+
+* Windows Recovery / Startup Repair
+
+* เครื่องมือตรวจสอบดิสก์และซ่อม Boot
+
+โดยให้ข้อมูลสำรองอยู่บน USB หรือไดรฟ์ E: แทนการกินพื้นที่ C:
+
+ขอข้อมูลเพิ่มเพียงอย่างเดียวก่อน: ส่งผลลัพธ์ PowerShell ด้านบนมาให้ผม โดยเฉพาะส่วน `PARTITIONS` และ `WINDOWS RECOVERY`
+
+ผมจะช่วยแยกให้ว่า:
+
+* พาร์ทิชันไหนเป็นของเดิม
+
+* พาร์ทิชันไหนเป็นของ Windows ที่ติดตั้งซ้ำ
+
+* พาร์ทิชันไหนเป็น EFI / MSR / Recovery ที่ต้องเก็บ
+
+* มีตัวไหนสามารถรวมพื้นที่กลับเข้า C: ได้อย่างปลอดภัย
+
+เป้าหมายคือจัดการของเก่าให้เรียบร้อย ไม่ใช่สร้างพื้นที่สงวนเพิ่มไปเรื่อย ๆ และไม่เสี่ยงทำให้เครื่องบูตไม่ได้ครับ
+
+
+```
